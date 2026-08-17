@@ -131,7 +131,10 @@ export async function joinHousehold(token: string) {
   redirect("/dashboard");
 }
 
-export async function createExpense(formData: FormData) {
+export async function createExpense(
+  prevState: { error: string | null },
+  formData: FormData
+): Promise<{ error: string | null }> {
   const user = await getCurrentUser();
 
   if (!user) {
@@ -157,17 +160,25 @@ export async function createExpense(formData: FormData) {
     typeof exactAmountsInput !== "string" ||
     typeof percentagesInput !== "string"
   ) {
-    throw new Error("Invalid expense data.");
+    return {
+      error: "Invalid expense data.",
+    };
   }
 
   if (description.trim() === "") {
-    throw new Error("Description is required.");
+    return {
+      error: "Description is required.",
+    };
   }
 
   if (
-    !["equal", "exact", "percentage"].includes(splitMethod)
+    !["equal", "exact", "percentage"].includes(
+      splitMethod
+    )
   ) {
-    throw new Error("Invalid split method.");
+    return {
+      error: "Invalid split method.",
+    };
   }
 
   let participantIds: string[];
@@ -179,15 +190,33 @@ export async function createExpense(formData: FormData) {
     exactAmounts = JSON.parse(exactAmountsInput);
     percentages = JSON.parse(percentagesInput);
   } catch {
-    throw new Error("Invalid split data.");
+    return {
+      error: "Invalid split data.",
+    };
   }
 
   if (
     !Array.isArray(participantIds) ||
     participantIds.length === 0
   ) {
-    throw new Error("Select at least one person.");
+    return {
+      error: "Select at least one person.",
+    };
   }
+
+  if (
+    participantIds.some(
+      (participantId) =>
+        typeof participantId !== "string"
+    )
+  ) {
+    return {
+      error: "Invalid participant.",
+    };
+  }
+
+  // Prevent duplicate participant IDs.
+  participantIds = [...new Set(participantIds)];
 
   const membership =
     await prisma.householdMember.findUnique({
@@ -200,9 +229,10 @@ export async function createExpense(formData: FormData) {
     });
 
   if (!membership) {
-    throw new Error(
-      "You are not a member of this household."
-    );
+    return {
+      error:
+        "You are not a member of this household.",
+    };
   }
 
   const householdMembers =
@@ -216,37 +246,50 @@ export async function createExpense(formData: FormData) {
     });
 
   const validUserIds = new Set(
-    householdMembers.map((member) => member.userId)
+    householdMembers.map(
+      (member) => member.userId
+    )
   );
 
   if (!validUserIds.has(paidById)) {
-    throw new Error("Invalid payer.");
+    return {
+      error: "Invalid payer.",
+    };
   }
 
   if (
     participantIds.some(
       (participantId) =>
-        typeof participantId !== "string" ||
         !validUserIds.has(participantId)
     )
   ) {
-    throw new Error("Invalid participant.");
+    return {
+      error: "Invalid participant.",
+    };
   }
 
   const amount = Number(amountInput);
 
-  if (!Number.isFinite(amount) || amount <= 0) {
-    throw new Error("Invalid amount.");
+  if (
+    !Number.isFinite(amount) ||
+    amount <= 0
+  ) {
+    return {
+      error:
+        "Expense amount must be greater than $0.",
+    };
   }
 
-  const totalCents = Math.round(amount * 100);
+  const totalCents = Math.round(
+    amount * 100
+  );
 
   const shares: {
     userId: string;
     amountCents: number;
   }[] = [];
 
-  // EQUAL SPLIT
+  // Equal split
   if (splitMethod === "equal") {
     const baseShare = Math.floor(
       totalCents / participantIds.length
@@ -255,30 +298,42 @@ export async function createExpense(formData: FormData) {
     const remainder =
       totalCents % participantIds.length;
 
-    for (let i = 0; i < participantIds.length; i++) {
+    for (
+      let i = 0;
+      i < participantIds.length;
+      i++
+    ) {
       shares.push({
         userId: participantIds[i],
         amountCents:
-          baseShare + (i < remainder ? 1 : 0),
+          baseShare +
+          (i < remainder ? 1 : 0),
       });
     }
   }
 
-  // EXACT AMOUNTS
+  // Exact amounts
   if (splitMethod === "exact") {
     let exactTotalCents = 0;
 
-    for (const participantId of participantIds) {
-      const value = exactAmounts[participantId];
+    for (
+      const participantId of participantIds
+    ) {
+      const value =
+        exactAmounts[participantId];
+
       const amountNumber = Number(value);
 
       if (
+        value === undefined ||
+        value === "" ||
         !Number.isFinite(amountNumber) ||
         amountNumber < 0
       ) {
-        throw new Error(
-          "Enter a valid amount for every selected person."
-        );
+        return {
+          error:
+            "Enter a valid amount for every selected person.",
+        };
       }
 
       const amountCents = Math.round(
@@ -293,39 +348,50 @@ export async function createExpense(formData: FormData) {
       });
     }
 
-    if (exactTotalCents !== totalCents) {
-      throw new Error(
-        `Exact amounts must add up to $${(
+    if (
+      exactTotalCents !== totalCents
+    ) {
+      return {
+        error: `Exact amounts must add up to $${(
           totalCents / 100
-        ).toFixed(2)}.`
-      );
+        ).toFixed(2)}.`,
+      };
     }
   }
 
-  // PERCENTAGE SPLIT
+  // Percentage split
   if (splitMethod === "percentage") {
-    const percentageValues = participantIds.map(
-      (participantId) => {
-        const value = Number(
-          percentages[participantId]
-        );
+    const percentageValues: {
+      userId: string;
+      percentage: number;
+    }[] = [];
 
-        if (
-          !Number.isFinite(value) ||
-          value < 0 ||
-          value > 100
-        ) {
-          throw new Error(
-            "Enter a valid percentage for every selected person."
-          );
-        }
+    for (
+      const participantId of participantIds
+    ) {
+      const rawValue =
+        percentages[participantId];
 
+      const value = Number(rawValue);
+
+      if (
+        rawValue === undefined ||
+        rawValue === "" ||
+        !Number.isFinite(value) ||
+        value < 0 ||
+        value > 100
+      ) {
         return {
-          userId: participantId,
-          percentage: value,
+          error:
+            "Enter a valid percentage for every selected person.",
         };
       }
-    );
+
+      percentageValues.push({
+        userId: participantId,
+        percentage: value,
+      });
+    }
 
     const percentageTotal =
       percentageValues.reduce(
@@ -334,22 +400,31 @@ export async function createExpense(formData: FormData) {
         0
       );
 
-    if (Math.abs(percentageTotal - 100) > 0.001) {
-      throw new Error(
-        "Percentages must add up to 100%."
-      );
+    if (
+      Math.abs(
+        percentageTotal - 100
+      ) > 0.001
+    ) {
+      return {
+        error:
+          "Percentages must add up to 100%.",
+      };
     }
 
     const calculatedShares =
       percentageValues.map((entry) => {
         const exactCents =
-          (totalCents * entry.percentage) / 100;
+          (totalCents *
+            entry.percentage) /
+          100;
 
         return {
           userId: entry.userId,
-          amountCents: Math.floor(exactCents),
+          amountCents:
+            Math.floor(exactCents),
           remainder:
-            exactCents - Math.floor(exactCents),
+            exactCents -
+            Math.floor(exactCents),
         };
       });
 
@@ -364,7 +439,8 @@ export async function createExpense(formData: FormData) {
       totalCents - allocatedCents;
 
     calculatedShares.sort(
-      (a, b) => b.remainder - a.remainder
+      (a, b) =>
+        b.remainder - a.remainder
     );
 
     for (
@@ -373,44 +449,77 @@ export async function createExpense(formData: FormData) {
       remainingCents > 0;
       i++
     ) {
-      calculatedShares[i].amountCents += 1;
+      calculatedShares[
+        i
+      ].amountCents += 1;
+
       remainingCents--;
     }
 
-    for (const share of calculatedShares) {
+    for (
+      const share of calculatedShares
+    ) {
       shares.push({
         userId: share.userId,
-        amountCents: share.amountCents,
+        amountCents:
+          share.amountCents,
       });
     }
   }
 
-  await prisma.$transaction(async (tx) => {
-    const expense = await tx.expense.create({
-      data: {
-        description: description.trim(),
-        amount: centsToDecimal(totalCents),
-        householdId,
-        paidById,
-        splitMethod,
-      },
-    });
+  // Permanent accounting safeguard:
+  // Expense shares must always equal the expense.
+  const shareTotalCents =
+    shares.reduce(
+      (total, share) =>
+        total + share.amountCents,
+      0
+    );
 
-    for (const share of shares) {
-      await tx.expenseShare.create({
-        data: {
-          expenseId: expense.id,
-          userId: share.userId,
-          amount: centsToDecimal(
-            share.amountCents
-          ),
-        },
-      });
+  if (
+    shareTotalCents !== totalCents
+  ) {
+    return {
+      error:
+        "The expense split does not match the expense total.",
+    };
+  }
+
+  await prisma.$transaction(
+    async (tx) => {
+      const expense =
+        await tx.expense.create({
+          data: {
+            description:
+              description.trim(),
+            amount:
+              centsToDecimal(
+                totalCents
+              ),
+            householdId,
+            paidById,
+            splitMethod,
+          },
+        });
+
+      for (const share of shares) {
+        await tx.expenseShare.create({
+          data: {
+            expenseId: expense.id,
+            userId: share.userId,
+            amount:
+              centsToDecimal(
+                share.amountCents
+              ),
+          },
+        });
+      }
     }
-  });
+  );
 
   revalidatePath("/dashboard");
   revalidatePath("/expenses");
+  revalidatePath("/settle-up");
 
   redirect("/expenses");
 }
@@ -500,15 +609,6 @@ export async function confirmSettlement(
     },
   });
 
-  await prisma.debtSettlement.create({
-    data: {
-        householdId,
-        fromUserId,
-        toUserId,
-        amount: (amountCents / 100).toFixed(2),
-    },
-    });
-
     const updatedBalances =
     await getHouseholdBalances(householdId);
 
@@ -587,8 +687,9 @@ export async function deleteExpense(expenseId: string) {
 
 export async function updateExpense(
   expenseId: string,
+  prevState: { error: string | null },
   formData: FormData
-) {
+): Promise<{ error: string | null }> {
   const user = await getCurrentUser();
 
   if (!user) {
@@ -612,17 +713,23 @@ export async function updateExpense(
     typeof exactAmountsInput !== "string" ||
     typeof percentagesInput !== "string"
   ) {
-    throw new Error("Invalid expense data.");
+    return {
+      error: "Invalid expense data.",
+    };
   }
 
   if (description.trim() === "") {
-    throw new Error("Description is required.");
+    return {
+      error: "Description is required.",
+    };
   }
 
   if (
     !["equal", "exact", "percentage"].includes(splitMethod)
   ) {
-    throw new Error("Invalid split method.");
+    return {
+      error: "Invalid split method.",
+    };
   }
 
   let participantIds: string[];
@@ -634,15 +741,32 @@ export async function updateExpense(
     exactAmounts = JSON.parse(exactAmountsInput);
     percentages = JSON.parse(percentagesInput);
   } catch {
-    throw new Error("Invalid split data.");
+    return {
+      error: "Invalid split data.",
+    };
   }
 
   if (
     !Array.isArray(participantIds) ||
     participantIds.length === 0
   ) {
-    throw new Error("Select at least one person.");
+    return {
+      error: "Select at least one person.",
+    };
   }
+
+  if (
+    participantIds.some(
+      (participantId) =>
+        typeof participantId !== "string"
+    )
+  ) {
+    return {
+      error: "Invalid participant.",
+    };
+  }
+
+  participantIds = [...new Set(participantIds)];
 
   const expense = await prisma.expense.findFirst({
     where: {
@@ -658,10 +782,11 @@ export async function updateExpense(
   });
 
   if (!expense) {
-    throw new Error("Expense not found.");
+    return {
+      error: "Expense not found.",
+    };
   }
 
-  // Prevent historical balance corruption after a confirmed settlement.
   const latestSettlement =
     await prisma.debtSettlement.findFirst({
       where: {
@@ -676,9 +801,10 @@ export async function updateExpense(
     latestSettlement &&
     expense.createdAt <= latestSettlement.createdAt
   ) {
-    throw new Error(
-      "This expense cannot be edited because the household has already confirmed a settlement after it was created."
-    );
+    return {
+      error:
+        "This expense cannot be edited because the household has already confirmed a settlement after it was created.",
+    };
   }
 
   const members =
@@ -696,33 +822,44 @@ export async function updateExpense(
   );
 
   if (!validUserIds.has(paidById)) {
-    throw new Error("Invalid payer.");
+    return {
+      error: "Invalid payer.",
+    };
   }
 
   if (
     participantIds.some(
       (participantId) =>
-        typeof participantId !== "string" ||
         !validUserIds.has(participantId)
     )
   ) {
-    throw new Error("Invalid participant.");
+    return {
+      error: "Invalid participant.",
+    };
   }
 
   const amount = Number(amountInput);
 
-  if (!Number.isFinite(amount) || amount <= 0) {
-    throw new Error("Invalid amount.");
+  if (
+    !Number.isFinite(amount) ||
+    amount <= 0
+  ) {
+    return {
+      error:
+        "Expense amount must be greater than $0.",
+    };
   }
 
-  const totalCents = Math.round(amount * 100);
+  const totalCents = Math.round(
+    amount * 100
+  );
 
   const shares: {
     userId: string;
     amountCents: number;
   }[] = [];
 
-  // Equal split
+  // Equal
   if (splitMethod === "equal") {
     const baseShare = Math.floor(
       totalCents / participantIds.length
@@ -731,35 +868,47 @@ export async function updateExpense(
     const remainder =
       totalCents % participantIds.length;
 
-    for (let i = 0; i < participantIds.length; i++) {
+    for (
+      let i = 0;
+      i < participantIds.length;
+      i++
+    ) {
       shares.push({
         userId: participantIds[i],
         amountCents:
-          baseShare + (i < remainder ? 1 : 0),
+          baseShare +
+          (i < remainder ? 1 : 0),
       });
     }
   }
 
-  // Exact amounts
+  // Exact
   if (splitMethod === "exact") {
     let exactTotalCents = 0;
 
-    for (const participantId of participantIds) {
-      const value = exactAmounts[participantId];
-      const amountNumber = Number(value);
+    for (
+      const participantId of participantIds
+    ) {
+      const rawValue =
+        exactAmounts[participantId];
+
+      const amountNumber =
+        Number(rawValue);
 
       if (
+        rawValue === undefined ||
+        rawValue === "" ||
         !Number.isFinite(amountNumber) ||
         amountNumber < 0
       ) {
-        throw new Error(
-          "Enter a valid amount for every selected person."
-        );
+        return {
+          error:
+            "Enter a valid amount for every selected person.",
+        };
       }
 
-      const amountCents = Math.round(
-        amountNumber * 100
-      );
+      const amountCents =
+        Math.round(amountNumber * 100);
 
       exactTotalCents += amountCents;
 
@@ -769,39 +918,51 @@ export async function updateExpense(
       });
     }
 
-    if (exactTotalCents !== totalCents) {
-      throw new Error(
-        `Exact amounts must add up to $${(
+    if (
+      exactTotalCents !== totalCents
+    ) {
+      return {
+        error: `Exact amounts must add up to $${(
           totalCents / 100
-        ).toFixed(2)}.`
-      );
+        ).toFixed(2)}.`,
+      };
     }
   }
 
-  // Percentage split
+  // Percentage
   if (splitMethod === "percentage") {
-    const percentageValues = participantIds.map(
-      (participantId) => {
-        const value = Number(
-          percentages[participantId]
-        );
+    const percentageValues: {
+      userId: string;
+      percentage: number;
+    }[] = [];
 
-        if (
-          !Number.isFinite(value) ||
-          value < 0 ||
-          value > 100
-        ) {
-          throw new Error(
-            "Enter a valid percentage for every selected person."
-          );
-        }
+    for (
+      const participantId of participantIds
+    ) {
+      const rawValue =
+        percentages[participantId];
 
+      const value =
+        Number(rawValue);
+
+      if (
+        rawValue === undefined ||
+        rawValue === "" ||
+        !Number.isFinite(value) ||
+        value < 0 ||
+        value > 100
+      ) {
         return {
-          userId: participantId,
-          percentage: value,
+          error:
+            "Enter a valid percentage for every selected person.",
         };
       }
-    );
+
+      percentageValues.push({
+        userId: participantId,
+        percentage: value,
+      });
+    }
 
     const percentageTotal =
       percentageValues.reduce(
@@ -810,22 +971,31 @@ export async function updateExpense(
         0
       );
 
-    if (Math.abs(percentageTotal - 100) > 0.001) {
-      throw new Error(
-        "Percentages must add up to 100%."
-      );
+    if (
+      Math.abs(
+        percentageTotal - 100
+      ) > 0.001
+    ) {
+      return {
+        error:
+          "Percentages must add up to 100%.",
+      };
     }
 
     const calculatedShares =
       percentageValues.map((entry) => {
         const exactCents =
-          (totalCents * entry.percentage) / 100;
+          (totalCents *
+            entry.percentage) /
+          100;
 
         return {
           userId: entry.userId,
-          amountCents: Math.floor(exactCents),
+          amountCents:
+            Math.floor(exactCents),
           remainder:
-            exactCents - Math.floor(exactCents),
+            exactCents -
+            Math.floor(exactCents),
         };
       });
 
@@ -840,7 +1010,8 @@ export async function updateExpense(
       totalCents - allocatedCents;
 
     calculatedShares.sort(
-      (a, b) => b.remainder - a.remainder
+      (a, b) =>
+        b.remainder - a.remainder
     );
 
     for (
@@ -849,53 +1020,84 @@ export async function updateExpense(
       remainingCents > 0;
       i++
     ) {
-      calculatedShares[i].amountCents += 1;
+      calculatedShares[
+        i
+      ].amountCents += 1;
+
       remainingCents--;
     }
 
-    for (const share of calculatedShares) {
+    for (
+      const share of calculatedShares
+    ) {
       shares.push({
         userId: share.userId,
-        amountCents: share.amountCents,
+        amountCents:
+          share.amountCents,
       });
     }
   }
 
-  await prisma.$transaction(async (tx) => {
-    await tx.expense.update({
-      where: {
-        id: expenseId,
-      },
-      data: {
-        description: description.trim(),
-        amount: centsToDecimal(totalCents),
-        paidById,
-        splitMethod,
-      },
-    });
+  const shareTotalCents =
+    shares.reduce(
+      (total, share) =>
+        total + share.amountCents,
+      0
+    );
 
-    await tx.expenseShare.deleteMany({
-      where: {
-        expenseId,
-      },
-    });
+  if (
+    shareTotalCents !== totalCents
+  ) {
+    return {
+      error:
+        "The expense split does not match the expense total.",
+    };
+  }
 
-    for (const share of shares) {
-      await tx.expenseShare.create({
+  await prisma.$transaction(
+    async (tx) => {
+      await tx.expense.update({
+        where: {
+          id: expenseId,
+        },
         data: {
-          expenseId,
-          userId: share.userId,
-          amount: centsToDecimal(
-            share.amountCents
-          ),
+          description:
+            description.trim(),
+          amount:
+            centsToDecimal(
+              totalCents
+            ),
+          paidById,
+          splitMethod,
         },
       });
+
+      await tx.expenseShare.deleteMany({
+        where: {
+          expenseId,
+        },
+      });
+
+      for (const share of shares) {
+        await tx.expenseShare.create({
+          data: {
+            expenseId,
+            userId:
+              share.userId,
+            amount:
+              centsToDecimal(
+                share.amountCents
+              ),
+          },
+        });
+      }
     }
-  });
+  );
 
   revalidatePath("/dashboard");
   revalidatePath("/expenses");
   revalidatePath(`/expenses/${expenseId}`);
+  revalidatePath("/settle-up");
 
   redirect(`/expenses/${expenseId}`);
 }

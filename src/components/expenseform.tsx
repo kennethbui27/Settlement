@@ -1,7 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import { createExpense } from "@/app/actions";
+import {
+  useActionState,
+  useState,
+} from "react";
+
+import {
+  createExpense,
+} from "@/app/actions";
 
 type Member = {
   id: string;
@@ -14,63 +20,121 @@ type ExpenseFormProps = {
   members: Member[];
 };
 
+const initialState = {
+  error: null as string | null,
+};
+
 export default function ExpenseForm({
   householdId,
   currentUserId,
   members,
 }: ExpenseFormProps) {
-  const [splitMethod, setSplitMethod] = useState("equal");
-
-  const [selectedIds, setSelectedIds] = useState(
-    members.map((member) => member.id)
+  const [
+    state,
+    formAction,
+    isPending,
+  ] = useActionState(
+    createExpense,
+    initialState
   );
 
-  const [exactAmounts, setExactAmounts] = useState<
+  const [
+    splitMethod,
+    setSplitMethod,
+  ] = useState("equal");
+
+  const [
+    selectedIds,
+    setSelectedIds,
+  ] = useState(
+    members.map(
+      (member) => member.id
+    )
+  );
+
+  const [
+    exactAmounts,
+    setExactAmounts,
+  ] = useState<
     Record<string, string>
   >({});
 
-  const [percentages, setPercentages] = useState<
+  const [
+    percentages,
+    setPercentages,
+  ] = useState<
     Record<string, string>
   >({});
 
-  const [amount, setAmount] = useState("");
+  const [amount, setAmount] =
+    useState("");
 
-  function toggleParticipant(userId: string) {
+  function toggleParticipant(
+    userId: string
+  ) {
     setSelectedIds((current) =>
       current.includes(userId)
-        ? current.filter((id) => id !== userId)
+        ? current.filter(
+            (id) => id !== userId
+          )
         : [...current, userId]
     );
   }
 
-  const totalAmount = Number(amount) || 0;
+  const totalAmount =
+    Number(amount) || 0;
 
-  const exactTotal = selectedIds.reduce((total, userId) => {
-    return total + (Number(exactAmounts[userId]) || 0);
-  },0);
+  const exactTotal =
+    selectedIds.reduce(
+      (total, userId) =>
+        total +
+        (Number(
+          exactAmounts[userId]
+        ) || 0),
+      0
+    );
 
-  const percentageTotal = selectedIds.reduce((total, userId) => {
-    return total + (Number(percentages[userId]) || 0);
-  }, 0);
+  const percentageTotal =
+    selectedIds.reduce(
+      (total, userId) =>
+        total +
+        (Number(
+          percentages[userId]
+        ) || 0),
+      0
+    );
 
-  const exactDifference = totalAmount - exactTotal;
+  const exactDifference =
+    totalAmount - exactTotal;
 
   const exactIsValid =
-  Math.abs(exactDifference) < 0.005;
+    Math.abs(
+      exactDifference
+    ) < 0.005;
 
   const percentageIsValid =
-  Math.abs(percentageTotal - 100) < 0.001;
+    Math.abs(
+      percentageTotal - 100
+    ) < 0.001;
 
   const splitIsValid =
-  selectedIds.length > 0 &&
-  (splitMethod === "equal" ||
-    (splitMethod === "exact" && exactIsValid) ||
-    (splitMethod === "percentage" &&
-    percentageIsValid));
+    selectedIds.length > 0 &&
+    (
+      splitMethod === "equal" ||
+      (
+        splitMethod === "exact" &&
+        exactIsValid
+      ) ||
+      (
+        splitMethod ===
+          "percentage" &&
+        percentageIsValid
+      )
+    );
 
   return (
     <form
-      action={createExpense}
+      action={formAction}
       className="mt-8 rounded-xl border bg-white p-6"
     >
       <input
@@ -88,27 +152,38 @@ export default function ExpenseForm({
       <input
         type="hidden"
         name="participants"
-        value={JSON.stringify(selectedIds)}
+        value={JSON.stringify(
+          selectedIds
+        )}
       />
 
       <input
         type="hidden"
         name="exactAmounts"
-        value={JSON.stringify(exactAmounts)}
+        value={JSON.stringify(
+          exactAmounts
+        )}
       />
 
       <input
         type="hidden"
         name="percentages"
-        value={JSON.stringify(percentages)}
+        value={JSON.stringify(
+          percentages
+        )}
       />
 
+      {/* Description */}
       <div>
-        <label className="text-sm font-medium">
+        <label
+          htmlFor="description"
+          className="text-sm font-medium"
+        >
           Description
         </label>
 
         <input
+          id="description"
           name="description"
           type="text"
           required
@@ -117,12 +192,17 @@ export default function ExpenseForm({
         />
       </div>
 
+      {/* Amount */}
       <div className="mt-6">
-        <label className="text-sm font-medium">
+        <label
+          htmlFor="amount"
+          className="text-sm font-medium"
+        >
           Amount
         </label>
 
         <input
+          id="amount"
           name="amount"
           type="number"
           min="0.01"
@@ -130,174 +210,258 @@ export default function ExpenseForm({
           required
           placeholder="80.00"
           value={amount}
-          onChange={(event) => setAmount(event.target.value)}
+          onChange={(event) =>
+            setAmount(
+              event.target.value
+            )
+          }
           className="mt-2 w-full rounded-lg border px-4 py-3"
         />
       </div>
 
+      {/* Paid By */}
       <div className="mt-6">
-        <label className="text-sm font-medium">
+        <label
+          htmlFor="paidById"
+          className="text-sm font-medium"
+        >
           Paid by
         </label>
 
         <select
+          id="paidById"
           name="paidById"
-          defaultValue={currentUserId}
+          defaultValue={
+            currentUserId
+          }
           className="mt-2 w-full rounded-lg border bg-white px-4 py-3"
         >
-          {members.map((member) => (
-            <option
-              key={member.id}
-              value={member.id}
-            >
-              {member.name}
-            </option>
-          ))}
+          {members.map(
+            (member) => (
+              <option
+                key={member.id}
+                value={member.id}
+              >
+                {member.name}
+              </option>
+            )
+          )}
         </select>
       </div>
 
+      {/* Split Method */}
       <div className="mt-6">
         <p className="text-sm font-medium">
           Split method
         </p>
 
         <div className="mt-3 flex gap-3">
-          {["equal", "exact", "percentage"].map(
-            (method) => (
-              <button
-                key={method}
-                type="button"
-                onClick={() => setSplitMethod(method)}
-                className={`rounded-lg border px-4 py-2 text-sm ${
-                  splitMethod === method
-                    ? "bg-black text-white"
-                    : "bg-white"
-                }`}
-              >
-                {method === "equal"
-                  ? "Equal"
-                  : method === "exact"
-                    ? "Exact amounts"
-                    : "Percentage"}
-              </button>
-            )
-          )}
+          {[
+            "equal",
+            "exact",
+            "percentage",
+          ].map((method) => (
+            <button
+              key={method}
+              type="button"
+              onClick={() =>
+                setSplitMethod(
+                  method
+                )
+              }
+              className={`rounded-lg border px-4 py-2 text-sm ${
+                splitMethod ===
+                method
+                  ? "bg-black text-white"
+                  : "bg-white"
+              }`}
+            >
+              {method === "equal"
+                ? "Equal"
+                : method === "exact"
+                  ? "Exact amounts"
+                  : "Percentage"}
+            </button>
+          ))}
         </div>
       </div>
 
+      {/* Split Between */}
       <div className="mt-6">
         <p className="text-sm font-medium">
           Split between
         </p>
 
         <div className="mt-3 space-y-4">
-          {members.map((member) => {
-            const selected =
-              selectedIds.includes(member.id);
+          {members.map(
+            (member) => {
+              const selected =
+                selectedIds.includes(
+                  member.id
+                );
 
-            return (
-              <div
-                key={member.id}
-                className="flex items-center gap-4"
-              >
-                <label className="flex flex-1 items-center gap-3">
-                  <input
-                    type="checkbox"
-                    checked={selected}
-                    onChange={() =>
-                      toggleParticipant(member.id)
-                    }
-                  />
-
-                  <span>{member.name}</span>
-                </label>
-
-                {selected &&
-                  splitMethod === "exact" && (
+              return (
+                <div
+                  key={member.id}
+                  className="flex items-center gap-4"
+                >
+                  <label className="flex flex-1 items-center gap-3">
                     <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      placeholder="0.00"
-                      value={
-                        exactAmounts[member.id] ?? ""
+                      type="checkbox"
+                      checked={
+                        selected
                       }
-                      onChange={(event) =>
-                        setExactAmounts({
-                          ...exactAmounts,
-                          [member.id]:
-                            event.target.value,
-                        })
+                      onChange={() =>
+                        toggleParticipant(
+                          member.id
+                        )
                       }
-                      className="w-28 rounded-lg border px-3 py-2"
                     />
-                  )}
 
-                {selected &&
-                  splitMethod === "percentage" && (
-                    <div className="flex items-center gap-2">
+                    <span>
+                      {member.name}
+                    </span>
+                  </label>
+
+                  {selected &&
+                    splitMethod ===
+                      "exact" && (
                       <input
                         type="number"
                         min="0"
-                        max="100"
                         step="0.01"
-                        placeholder="0"
+                        placeholder="0.00"
                         value={
-                          percentages[member.id] ?? ""
+                          exactAmounts[
+                            member.id
+                          ] ?? ""
                         }
-                        onChange={(event) =>
-                          setPercentages({
-                            ...percentages,
-                            [member.id]:
-                              event.target.value,
-                          })
+                        onChange={(
+                          event
+                        ) =>
+                          setExactAmounts(
+                            {
+                              ...exactAmounts,
+                              [member.id]:
+                                event
+                                  .target
+                                  .value,
+                            }
+                          )
                         }
-                        className="w-24 rounded-lg border px-3 py-2"
+                        className="w-28 rounded-lg border px-3 py-2"
                       />
+                    )}
 
-                      <span>%</span>
-                    </div>
-                  )}
-              </div>
-            );
-          })}
+                  {selected &&
+                    splitMethod ===
+                      "percentage" && (
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="0.01"
+                          placeholder="0"
+                          value={
+                            percentages[
+                              member.id
+                            ] ?? ""
+                          }
+                          onChange={(
+                            event
+                          ) =>
+                            setPercentages(
+                              {
+                                ...percentages,
+                                [member.id]:
+                                  event
+                                    .target
+                                    .value,
+                              }
+                            )
+                          }
+                          className="w-24 rounded-lg border px-3 py-2"
+                        />
+
+                        <span>%</span>
+                      </div>
+                    )}
+                </div>
+              );
+            }
+          )}
         </div>
 
-        {splitMethod === "exact" &&
+        {/* Exact validation */}
+        {splitMethod ===
+          "exact" &&
           totalAmount > 0 &&
           !exactIsValid && (
             <p className="mt-4 text-sm text-red-600">
-            {exactDifference > 0
-              ? `Splits are $${exactDifference.toFixed(
-                2
-              )} short of the $${totalAmount.toFixed(
-                2
-              )} total.`
-              : `Splits are $${Math.abs(
-                exactDifference
-              ).toFixed(
-                2
-              )} over the $${totalAmount.toFixed(
-                2
-              )} total.`}
+              {exactDifference >
+              0
+                ? `Splits are $${exactDifference.toFixed(
+                    2
+                  )} short of the $${totalAmount.toFixed(
+                    2
+                  )} total.`
+                : `Splits are $${Math.abs(
+                    exactDifference
+                  ).toFixed(
+                    2
+                  )} over the $${totalAmount.toFixed(
+                    2
+                  )} total.`}
             </p>
           )}
 
-          {splitMethod === "percentage" &&
+        {/* Percentage validation */}
+        {splitMethod ===
+          "percentage" &&
           !percentageIsValid && (
             <p className="mt-4 text-sm text-red-600">
-            Percentages must add up to 100%. Currently{" "}
-            {percentageTotal.toFixed(2)}%.
+              Percentages must
+              add up to 100%.
+              Currently{" "}
+              {percentageTotal.toFixed(
+                2
+              )}
+              %.
             </p>
           )}
+
+        {/* No participants */}
+        {selectedIds.length ===
+          0 && (
+          <p className="mt-4 text-sm text-red-600">
+            Select at least one
+            person.
+          </p>
+        )}
       </div>
+
+      {/* Server error */}
+      {state.error && (
+        <div className="mt-6 rounded-lg border p-4">
+          <p className="text-sm text-red-600">
+            {state.error}
+          </p>
+        </div>
+      )}
 
       <button
         type="submit"
-        disabled={!splitIsValid || totalAmount <= 0}
+        disabled={
+          !splitIsValid ||
+          totalAmount <= 0 ||
+          isPending
+        }
         className="mt-8 w-full rounded-lg bg-black px-5 py-3 font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
       >
-        Add expense
+        {isPending
+          ? "Adding expense..."
+          : "Add expense"}
       </button>
     </form>
   );
