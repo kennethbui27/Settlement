@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/currentuser";
 import { prisma } from "@/lib/prisma";
-import { deleteExpense } from "@/app/actions";
+import DeleteExpenseForm from "@/components/deleteexpenseform";
 import Link from "next/link";
 
 export default async function ExpenseDetailPage({
@@ -119,14 +119,7 @@ export default async function ExpenseDetailPage({
           </Link>
         )}
 
-        <form action={deleteExpense.bind(null, expense.id)} className="mt-8">
-          <button
-            type="submit"
-            className="rounded-lg border px-4 py-2 text-sm font-medium"
-          >
-            Delete expense
-          </button>
-        </form>
+        <DeleteExpenseForm expenseId={expense.id} />
 
         <Link
           href={`/expenses/${expense.id}/edit`}

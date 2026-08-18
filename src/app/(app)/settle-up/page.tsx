@@ -5,7 +5,7 @@ import {
   getHouseholdBalances,
   simplifyBalances,
 } from "@/lib/balances";
-import { confirmSettlement } from "@/app/actions";
+import SettlementForm from "@/components/settlementform";
 import { getActiveHousehold } from "@/lib/activehousehold";
 
 export default async function SettleUpPage() {
@@ -88,39 +88,12 @@ export default async function SettleUpPage() {
                   </div>
 
                   {settlement.toUserId === user.id && (
-                    <form
-                      action={confirmSettlement.bind(
-                        null,
-                        household.id,
-                        settlement.fromUserId,
-                        settlement.toUserId
-                      )}
-                      className="flex items-center gap-2"
-                    >
-                      <div className="flex items-center rounded-lg border px-3">
-                        <span className="text-gray-500">$</span>
-
-                        <input
-                          type="number"
-                          name="amount"
-                          min="0.01"
-                          max={(settlement.amountCents / 100).toFixed(2)}
-                          step="0.01"
-                          defaultValue={(
-                            settlement.amountCents / 100
-                          ).toFixed(2)}
-                          className="w-24 px-2 py-2 outline-none"
-                          required
-                        />
-                      </div>
-
-                      <button
-                        type="submit"
-                        className="rounded-lg bg-black px-4 py-2 text-sm font-medium text-white"
-                      >
-                        Mark as Settled
-                      </button>
-                    </form>
+                    <SettlementForm
+                      householdId={household.id}
+                      fromUserId={settlement.fromUserId}
+                      toUserId={settlement.toUserId}
+                      amountCents={settlement.amountCents}
+                    />
                   )}
                 </div>
               ))}

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { createExpenseFromRecurring } from "@/app/actions";
+import AddRecurringExpenseForm from "@/components/addrecurringexpenseform";
 import { getCurrentUser } from "@/lib/currentuser";
 import { prisma } from "@/lib/prisma";
 import { getActiveHousehold } from "@/lib/activehousehold";
@@ -151,59 +151,14 @@ export default async function RecurringPage() {
                   </Link>
 
                   {/* Add bill to expenses */}
-                  <form
-                    action={createExpenseFromRecurring.bind(
-                      null,
-                      expense.id
-                    )}
-                    className="mt-6 flex items-end gap-3 border-t pt-5"
-                  >
-                    <div className="flex-1">
-                      <label
-                        htmlFor={`amount-${expense.id}`}
-                        className="text-sm font-medium"
-                      >
-                        Bill amount
-                      </label>
-
-                      <input
-                        id={`amount-${expense.id}`}
-                        name="amount"
-                        type="number"
-                        min="0.01"
-                        step="0.01"
-                        required
-                        disabled={!isDue}
-                        defaultValue={
-                          expense.amount
-                            ? Number(
-                                expense.amount
-                              ).toFixed(2)
-                            : ""
-                        }
-                        placeholder={
-                          expense.isVariable
-                            ? "Enter this month's amount"
-                            : "0.00"
-                        }
-                        className="mt-2 w-full rounded-lg border px-4 py-3 disabled:bg-gray-100"
-                      />
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={!isDue}
-                      className={`rounded-lg px-5 py-3 text-sm font-medium ${
-                        isDue
-                          ? "bg-black text-white"
-                          : "cursor-not-allowed bg-gray-200 text-gray-500"
-                      }`}
-                    >
-                      {isDue
-                        ? "Add to Expenses"
-                        : "Not Due Yet"}
-                    </button>
-                  </form>
+                  <AddRecurringExpenseForm
+                    recurringExpenseId={expense.id}
+                    defaultAmount={
+                      expense.amount
+                        ? Number(expense.amount).toFixed(2)
+                        : null
+                    }
+                  />
                 </div>
               );
             })

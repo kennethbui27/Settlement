@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useActionState, useState } from "react";
 import { createReceipt } from "@/app/actions";
 import Image from "next/image";
 import { createWorker } from "tesseract.js";
@@ -27,6 +27,26 @@ export default function ReceiptForm({
   currentUserId,
   members,
 }: ReceiptFormProps) {
+  type ReceiptState = {
+    error: string | null;
+  };
+
+  const [ocrError, setOcrError] = useState<string | null>(null);
+
+  const initialState: ReceiptState = {
+    error: null,
+  };
+
+  const [state, formAction, pending] = useActionState(
+    async (
+      _prevState: ReceiptState,
+      formData: FormData
+    ): Promise<ReceiptState> => {
+      return await createReceipt(formData);
+    },
+    initialState
+  );
+
   const [items, setItems] = useState<ReceiptItem[]>([
     {
       name: "",
@@ -139,11 +159,13 @@ export default function ReceiptForm({
     }
 
     setIsAnalyzing(true);
+    setOcrError(null);
 
-    const worker =
-      await createWorker("eng");
+    let worker;
 
     try {
+      worker = await createWorker("eng");
+
       const result =
         await worker.recognize(selectedFile);
 
@@ -156,9 +178,25 @@ export default function ReceiptForm({
 
       if (parsedItems.length > 0) {
         setItems(parsedItems);
+      } else {
+        setOcrError(
+          "No receipt items could be detected. Try another image or enter the items manually."
+        );
       }
+    } catch (error) {
+      console.error(
+        "Failed to analyze receipt:",
+        error
+      );
+
+      setOcrError(
+        "Couldn’t scan the receipt. Try another image or enter the items manually."
+      );
     } finally {
-      await worker.terminate();
+      if (worker) {
+        await worker.terminate();
+      }
+
       setIsAnalyzing(false);
     }
   }
@@ -361,7 +399,7 @@ export default function ReceiptForm({
 
   return (
     <form
-      action={createReceipt}
+      action={formAction}
       className="mt-8 rounded-xl border bg-white p-6"
     >
       <input
@@ -417,6 +455,12 @@ export default function ReceiptForm({
               ? "Analyzing Receipt..."
               : "Analyze Receipt"}
           </button>
+          
+        )}
+        {ocrError && (
+          <p className="mt-2 text-sm text-red-600">
+            {ocrError}
+          </p>
         )}
 
         {ocrText && (
@@ -842,11 +886,18 @@ export default function ReceiptForm({
         </div>
       </div>
 
+      {state.error && (
+        <p className="mt-4 text-sm text-red-600">
+          {state.error}
+        </p>
+      )}
+
       <button
         type="submit"
-        className="mt-8 w-full rounded-lg bg-black px-5 py-3 font-medium text-white"
+        disabled={pending}
+        className="mt-8 w-full rounded-lg bg-black px-5 py-3 font-medium text-white disabled:opacity-50"
       >
-        Save Receipt
+        {pending ? "Saving..." : "Save Receipt"}
       </button>
     </form>
   );

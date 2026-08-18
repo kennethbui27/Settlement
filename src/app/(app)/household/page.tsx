@@ -1,11 +1,9 @@
 import { redirect } from "next/navigation";
-import {
-  createHouseholdInvite,
-  leaveHousehold,
-  removeHouseholdMember,
-  renameHousehold, 
-  transferHouseholdOwnership,
-} from "@/app/actions";
+import RenameHouseholdForm from "@/components/renamehouseholdform";
+import RemoveMemberForm from "@/components/removememberform";
+import TransferOwnershipForm from "@/components/transferownershipform";
+import CreateInviteForm from "@/components/createinviteform";
+import LeaveHouseholdForm from "@/components/leavehouseholdform";
 import { getActiveHousehold } from "@/lib/activehousehold";
 import { getCurrentUser } from "@/lib/currentuser";
 import { prisma } from "@/lib/prisma";
@@ -81,28 +79,10 @@ export default async function HouseholdPage({
               </p>
 
               {isOwner ? (
-                <form
-                  action={renameHousehold.bind(
-                    null,
-                    household.id
-                  )}
-                  className="mt-2 flex items-center gap-2"
-                >
-                  <input
-                    name="name"
-                    type="text"
-                    required
-                    defaultValue={household.name}
-                    className="w-full rounded-lg border px-3 py-2 text-sm"
-                  />
-
-                  <button
-                    type="submit"
-                    className="rounded-lg border px-3 py-2 text-sm font-medium"
-                  >
-                    Save
-                  </button>
-                </form>
+                <RenameHouseholdForm
+                  householdId={household.id}
+                  currentName={household.name}
+                />
               ) : (
                 <p className="mt-1 font-medium">
                   {household.name}
@@ -145,19 +125,7 @@ export default async function HouseholdPage({
               </p>
             </div>
 
-            <form
-              action={createHouseholdInvite.bind(
-                null,
-                household.id
-              )}
-            >
-              <button
-                type="submit"
-                className="rounded-lg bg-black px-4 py-2 text-sm font-medium text-white"
-              >
-                Generate Invite Link
-              </button>
-            </form>
+            <CreateInviteForm householdId={household.id} />
           </div>
 
           {invite && (
@@ -199,20 +167,10 @@ export default async function HouseholdPage({
 
                   {isOwner &&
                     member.userId !== user.id && (
-                      <form
-                        action={removeHouseholdMember.bind(
-                          null,
-                          household.id,
-                          member.userId
-                        )}
-                      >
-                        <button
-                          type="submit"
-                          className="text-sm text-gray-500 underline"
-                        >
-                          Remove
-                        </button>
-                      </form>
+                      <RemoveMemberForm
+                        householdId={household.id}
+                        memberUserId={member.userId}
+                      />
                     )}
                 </div>
               </div>
@@ -238,32 +196,10 @@ export default async function HouseholdPage({
                   (member) => member.userId !== user.id
                 )
                 .map((member) => (
-                  <form
-                    key={member.id}
-                    action={transferHouseholdOwnership.bind(
-                      null,
-                      household.id,
-                      member.userId
-                    )}
-                    className="flex items-center justify-between rounded-lg border p-4"
-                  >
-                    <div>
-                      <p className="font-medium">
-                        {member.user.name}
-                      </p>
-
-                      <p className="text-sm text-gray-500">
-                        {member.user.email}
-                      </p>
-                    </div>
-
-                    <button
-                      type="submit"
-                      className="rounded-lg border px-4 py-2 text-sm font-medium"
-                    >
-                      Make owner
-                    </button>
-                  </form>
+                  <TransferOwnershipForm
+                    householdId={household.id}
+                    newOwnerUserId={member.userId}
+                  />
                 ))}
             </div>
           </div>
@@ -287,20 +223,7 @@ export default async function HouseholdPage({
                   : "You will lose access to this household and its expenses."}
               </p>
 
-              <form
-                action={leaveHousehold.bind(
-                  null,
-                  household.id
-                )}
-                className="mt-5"
-              >
-                <button
-                  type="submit"
-                  className="rounded-lg border px-4 py-2 text-sm font-medium"
-                >
-                  Leave household
-                </button>
-              </form>
+              <LeaveHouseholdForm householdId={household.id} />
             </>
           )}
         </div>

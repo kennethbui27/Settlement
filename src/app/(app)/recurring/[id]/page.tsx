@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { deleteRecurringExpense } from "@/app/actions";
+import DeleteRecurringForm from "@/components/deleterecurringform";
 import { getCurrentUser } from "@/lib/currentuser";
 import { prisma } from "@/lib/prisma";
 
@@ -121,19 +121,9 @@ export default async function RecurringExpenseDetailPage({
             Edit recurring expense
           </Link>
 
-          <form
-            action={deleteRecurringExpense.bind(
-              null,
-              expense.id
-            )}
-          >
-            <button
-              type="submit"
-              className="rounded-lg border px-4 py-2 text-sm font-medium"
-            >
-              Delete recurring expense
-            </button>
-          </form>
+          <DeleteRecurringForm
+            recurringExpenseId={expense.id}
+          />
         </div>
       </div>
     </div>

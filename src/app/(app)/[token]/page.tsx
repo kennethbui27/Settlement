@@ -1,7 +1,7 @@
 import { getCurrentUser } from "@/lib/currentuser";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
-import { joinHousehold } from "@/app/actions";
+import JoinHouseholdForm from "@/components/joinhouseholdform";
 
 export default async function JoinHouseholdPage({
   params,
@@ -78,17 +78,7 @@ export default async function JoinHouseholdPage({
           You&apos;ve been invited to join this household on Settlement.
         </p>
 
-        <form
-          action={joinHousehold.bind(null, token)}
-          className="mt-8"
-        >
-          <button
-            type="submit"
-            className="w-full rounded-lg bg-black px-5 py-3 font-medium text-white"
-          >
-            Join household
-          </button>
-        </form>
+        <JoinHouseholdForm token={token} />
       </div>
     </main>
   );
